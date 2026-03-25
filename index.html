@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StokMaster - Dashboard Inventaris</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div class="min-h-screen md:flex">
+        <div class="bg-slate-800 text-white w-full md:w-64 p-6 space-y-6 flex-shrink-0">
+            <div class="flex items-center space-x-2">
+                <i class="fa-solid fa-boxes-packing text-2xl text-cyan-400"></i>
+                <h1 class="text-xl font-bold">StokMaster v1.0</h1>
+            </div>
+            <nav class="space-y-2">
+                <a href="#" class="block py-2.5 px-4 rounded bg-cyan-600 text-white font-medium"><i class="fa-solid fa-chart-pie mr-2"></i> Dashboard</a>
+                <a href="#inventory-section" class="block py-2.5 px-4 rounded hover:bg-slate-700 transition"><i class="fa-solid fa-warehouse mr-2"></i> Inventaris Barang</a>
+                <a href="#scan-section" class="block py-2.5 px-4 rounded hover:bg-slate-700 transition"><i class="fa-solid fa-qrcode mr-2"></i> Scan Barcode</a>
+            </nav>
+        </div>
+
+        <div class="flex-1 p-6 md:p-10 space-y-8 overflow-hidden">
+            <header class="flex flex-col md:flex-row md:justify-between md:items-center border-b pb-4 border-gray-200">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-800">Ringkasan Gudang</h2>
+                    <p class="text-sm text-gray-500">Data tersimpan otomatis di perangkat Anda.</p>
+                </div>
+                <div class="mt-4 md:mt-0 text-sm font-medium text-gray-600 bg-white p-2 rounded shadow-sm">
+                    <i class="fa-regular fa-calendar-days mr-1 text-cyan-500"></i> <span id="current-date"></span>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-cyan-500 flex items-center justify-between">
+                    <div><p class="text-sm text-gray-500 font-medium">Total Item Unik</p><h3 id="stat-total-items" class="text-3xl font-bold text-gray-800 mt-1">0</h3></div>
+                    <i class="fa-solid fa-box text-3xl text-gray-300"></i>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-amber-500 flex items-center justify-between">
+                    <div><p class="text-sm text-gray-500 font-medium">Stok Rendah (≤5)</p><h3 id="stat-low-stock" class="text-3xl font-bold text-gray-800 mt-1">0</h3></div>
+                    <i class="fa-solid fa-triangle-exclamation text-3xl text-gray-300"></i>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border-l-4 border-emerald-500 flex items-center justify-between">
+                    <div><p class="text-sm text-gray-500 font-medium">Estimasi Omzet</p><h3 id="stat-sales" class="text-3xl font-bold text-gray-800 mt-1">Rp 0</h3></div>
+                    <i class="fa-solid fa-cash-register text-3xl text-gray-300"></i>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm h-80">
+                    <h4 class="text-lg font-bold mb-4">Level Stok</h4>
+                    <div class="h-60"><canvas id="stockChart"></canvas></div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm h-80">
+                    <h4 class="text-lg font-bold mb-4">Tren Penjualan</h4>
+                    <div class="h-60"><canvas id="salesChart"></canvas></div>
+                </div>
+            </div>
+
+            <section id="scan-section" class="bg-white p-6 rounded-xl shadow-sm">
+                <h4 class="text-lg font-bold mb-4"><i class="fa-solid fa-camera mr-2 text-cyan-500"></i>Scanner Barcode</h4>
+                <div class="flex flex-col md:flex-row gap-6 items-center">
+                    <div id="reader" class="w-full max-w-sm rounded-lg overflow-hidden border"></div>
+                    <div class="text-center md:text-left">
+                        <button onclick="startScanner()" class="bg-cyan-600 text-white px-6 py-2 rounded-lg hover:bg-cyan-700 mb-4">Buka Kamera</button>
+                        <p class="text-sm text-gray-600">Terdeteksi: <span id="scanned-code" class="font-bold text-cyan-600">-</span></p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="inventory-section" class="bg-white p-6 rounded-xl shadow-sm">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h4 class="text-lg font-bold">Daftar Barang</h4>
+                    <div class="flex gap-2">
+                        <button onclick="exportToExcel()" class="bg-blue-100 text-blue-700 px-4 py-2 rounded text-sm font-bold hover:bg-blue-200">
+                            <i class="fa-solid fa-file-excel mr-1"></i> Unduh Excel
+                        </button>
+                        <button onclick="openModal()" class="bg-emerald-600 text-white px-4 py-2 rounded text-sm font-bold hover:bg-emerald-700">
+                            <i class="fa-solid fa-plus mr-1"></i> Tambah Baru
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm text-left">
+                        <thead class="bg-gray-50 uppercase text-xs font-bold">
+                            <tr>
+                                <th class="px-6 py-3">SKU</th>
+                                <th class="px-6 py-3">Produk</th>
+                                <th class="px-6 py-3">Stok</th>
+                                <th class="px-6 py-3">Harga</th>
+                                <th class="px-6 py-3 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <div id="item-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl w-full max-w-md p-6">
+            <h3 class="text-xl font-bold mb-4">Input Produk</h3>
+            <form id="item-form" class="space-y-4">
+                <input type="text" id="form-sku" placeholder="Kode Barcode" class="w-full border rounded-lg px-4 py-2" required>
+                <input type="text" id="form-name" placeholder="Nama Barang" class="w-full border rounded-lg px-4 py-2" required>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" id="form-qty" placeholder="Stok" class="border rounded-lg px-4 py-2" required>
+                    <input type="number" id="form-price" placeholder="Harga Jual" class="border rounded-lg px-4 py-2" required>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 text-gray-500">Batal</button>
+                    <button type="submit" class="bg-cyan-600 text-white px-6 py-2 rounded-lg">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA & STORAGE ---
+        let inventory = JSON.parse(localStorage.getItem('inventoryDB')) || [
+            { sku: "8991001", name: "Contoh Produk A", qty: 20, price: 15000 }
+        ];
+
+        let dailySales = JSON.parse(localStorage.getItem('salesDB')) || [
+            { day: 'Sen', total: 0 }, { day: 'Sel', total: 0 }, { day: 'Rab', total: 0 }, 
+            { day: 'Kam', total: 0 }, { day: 'Jum', total: 0 }, { day: 'Sab', total: 0 }, { day: 'Min', total: 0 }
+        ];
+
+        let stockChartInst, salesChartInst;
+
+        function updateStorage() {
+            localStorage.setItem('inventoryDB', JSON.stringify(inventory));
+            localStorage.setItem('salesDB', JSON.stringify(dailySales));
+        }
+
+        // --- RENDER ---
+        function renderAll() {
+            const tbody = document.getElementById("inventory-table-body");
+            tbody.innerHTML = "";
+            let lowStock = 0;
+
+            inventory.forEach((item, index) => {
+                if(item.qty <= 5) lowStock++;
+                tbody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-6 py-4 font-mono">${item.sku}</td>
+                        <td class="px-6 py-4 font-bold">${item.name}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold ${item.qty <= 5 ? 'bg-red-100 text-red-600 animate-pulse' : 'bg-green-100 text-green-700'}">
+                                ${item.qty} Unit
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">Rp ${item.price.toLocaleString()}</td>
+                        <td class="px-6 py-4 text-center">
+                            <button onclick="adjustQty(${index}, 1)" class="bg-cyan-100 text-cyan-700 px-2 py-1 rounded">+</button>
+                            <button onclick="adjustQty(${index}, -1)" class="bg-rose-100 text-rose-700 px-2 py-1 rounded">-</button>
+                            <button onclick="deleteItem(${index})" class="ml-2 text-gray-400 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('stat-total-items').innerText = inventory.length;
+            document.getElementById('stat-low-stock').innerText = lowStock;
+            document.getElementById('stat-sales').innerText = "Rp " + dailySales[6].total.toLocaleString();
+
+            updateCharts();
+            updateStorage();
+        }
+
+        function adjustQty(index, val) {
+            inventory[index].qty = Math.max(0, inventory[index].qty + val);
+            if(val === -1) dailySales[6].total += inventory[index].price; // Simulasi hari ini
+            renderAll();
+        }
+
+        function deleteItem(index) {
+            if(confirm("Hapus barang?")) { inventory.splice(index, 1); renderAll(); }
+        }
+
+        // --- EXCEL ---
+        function exportToExcel() {
+            const ws = XLSX.utils.json_to_sheet(inventory);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Inventaris");
+            XLSX.writeFile(wb, "Laporan_Stok_Toko.xlsx");
+        }
+
+        // --- MODAL & FORM ---
+        function openModal() { document.getElementById('item-modal').classList.replace('hidden', 'flex'); }
+        function closeModal() { document.getElementById('item-modal').classList.replace('flex', 'hidden'); }
+
+        document.getElementById('item-form').onsubmit = (e) => {
+            e.preventDefault();
+            inventory.push({
+                sku: document.getElementById('form-sku').value,
+                name: document.getElementById('form-name').value,
+                qty: parseInt(document.getElementById('form-qty').value),
+                price: parseInt(document.getElementById('form-price').value)
+            });
+            closeModal(); e.target.reset(); renderAll();
+        };
+
+        // --- CHARTS ---
+        function initCharts() {
+            stockChartInst = new Chart(document.getElementById('stockChart'), {
+                type: 'bar',
+                data: { labels: inventory.map(i => i.name), datasets: [{ label: 'Stok', data: inventory.map(i => i.qty), backgroundColor: '#06b6d4' }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            salesChartInst = new Chart(document.getElementById('salesChart'), {
+                type: 'line',
+                data: { labels: dailySales.map(s => s.day), datasets: [{ label: 'Omzet', data: dailySales.map(s => s.total), borderColor: '#10b981', fill: true }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function updateCharts() {
+            if(!stockChartInst) return;
+            stockChartInst.data.labels = inventory.map(i => i.name);
+            stockChartInst.data.datasets[0].data = inventory.map(i => i.qty);
+            stockChartInst.update();
+            salesChartInst.data.datasets[0].data = dailySales.map(s => s.total);
+            salesChartInst.update();
+        }
+
+        // --- SCANNER ---
+        function startScanner() {
+            const scanner = new Html5Qrcode("reader");
+            scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+                document.getElementById('scanned-code').innerText = text;
+                const idx = inventory.findIndex(i => i.sku === text);
+                if(idx !== -1) { adjustQty(idx, 1); alert("Stok " + inventory[idx].name + " ditambah!"); }
+                else { alert("Barang baru terdeteksi!"); openModal(); document.getElementById('form-sku').value = text; }
+                scanner.stop();
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById('current-date').innerText = new Date().toLocaleDateString('id-ID', { dateStyle: 'full' });
+            initCharts(); renderAll();
+        });
+    </script>
+</body>
+</html>
